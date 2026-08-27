@@ -12,12 +12,19 @@ type TLocaleResources = Record<string, unknown>;
 // instead of waiting for the browser to initialise i18n.
 const localeResourceLoads = new Map<string, Promise<TLocaleResources>>();
 
+// Synchronous cache of already-loaded bundles. When a locale is here, the provider renders without
+// suspending at all, so the content ships inline in the HTML shell instead of as a hidden streamed
+// segment that a reveal script has to unhide later.
+const localeResourceCache = new Map<string, TLocaleResources>();
+
 const loadLocaleResources = (locale: string): Promise<TLocaleResources> => {
   let load = localeResourceLoads.get(locale);
   if (!load) {
-    load = import(`../locales/${locale}.json`).then(
-      (module: { default?: TLocaleResources }) => module.default ?? (module as TLocaleResources)
-    );
+    load = import(`../locales/${locale}.json`).then((module: { default?: TLocaleResources }) => {
+      const resources = module.default ?? (module as TLocaleResources);
+      localeResourceCache.set(locale, resources);
+      return resources;
+    });
     localeResourceLoads.set(locale, load);
   }
   return load;
@@ -53,7 +60,9 @@ interface I18nProviderProps {
 
 export const I18nProvider = ({ children, language, defaultLanguage }: I18nProviderProps) => {
   const locale = language || defaultLanguage;
-  const resources = use(loadLocaleResources(locale));
+  // `use` may be called conditionally by design; the synchronous path is what keeps the first
+  // render from suspending once the bundle is in memory.
+  const resources = localeResourceCache.get(locale) ?? use(loadLocaleResources(locale));
   const [i18nInstance] = useState(() => createI18nForLocale(locale, defaultLanguage, resources));
 
   // Handles a locale change after mount (e.g. the user switches their language): load the new

@@ -16,6 +16,10 @@ const importInit = async () => {
   return initClientSentryFromRuntimeConfig;
 };
 
+// The SDK is imported on demand when a config with a DSN arrives, so tests flush that dynamic
+// import before asserting on `init`.
+const settleSdkImport = () => vi.dynamicImportSettled();
+
 describe("initClientSentryFromRuntimeConfig", () => {
   beforeEach(() => {
     vi.resetModules();
@@ -31,6 +35,7 @@ describe("initClientSentryFromRuntimeConfig", () => {
     window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
 
     (await importInit())();
+    await settleSdkImport();
 
     expect(mockInit).toHaveBeenCalledTimes(1);
     expect(mockInit).toHaveBeenCalledWith(
@@ -48,6 +53,7 @@ describe("initClientSentryFromRuntimeConfig", () => {
     expect(mockInit).not.toHaveBeenCalled();
 
     window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
+    await settleSdkImport();
 
     expect(mockInit).toHaveBeenCalledTimes(1);
     expect(window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY]).toEqual(CONFIG);
@@ -72,6 +78,7 @@ describe("initClientSentryFromRuntimeConfig", () => {
 
     window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
     window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
+    await settleSdkImport();
 
     expect(mockInit).toHaveBeenCalledTimes(1);
   });
@@ -80,6 +87,7 @@ describe("initClientSentryFromRuntimeConfig", () => {
     window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
 
     (await importInit())();
+    await settleSdkImport();
 
     expect(mockInit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -98,6 +106,7 @@ describe("initClientSentryFromRuntimeConfig", () => {
     window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
 
     (await importInit())();
+    await settleSdkImport();
 
     const { beforeSend } = mockInit.mock.calls[0][0];
     const event = { message: "boom" };

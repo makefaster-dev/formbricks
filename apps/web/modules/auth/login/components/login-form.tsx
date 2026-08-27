@@ -1,13 +1,11 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FormProvider, SubmitHandler, useForm } from "react-hook-form";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { cn } from "@/lib/cn";
 import { FORMBRICKS_LOGGED_IN_WITH_LS } from "@/lib/localStorage";
 import { buildAttributionQuerySuffix } from "@/modules/auth/lib/attribution";
@@ -20,21 +18,16 @@ import { Button } from "@/modules/ui/components/button";
 import { FormControl, FormError, FormField, FormItem } from "@/modules/ui/components/form";
 import { PasswordInput } from "@/modules/ui/components/password-input";
 
-const ZLoginForm = z.object({
-  email: z.email(),
-  password: z
-    .string()
-    .min(8, {
-      error: "Password must be at least 8 characters long",
-    })
-    .max(128, {
-      error: "Password must be 128 characters or less",
-    }),
-  totpCode: z.string().optional(),
-  backupCode: z.string().optional(),
-});
+// Validated with the form library's built-in rules (see the field `rules` below) instead of a
+// schema library, keeping the schema-validation bundle off the signed-out entry page.
+interface TLoginForm {
+  email: string;
+  password: string;
+  totpCode?: string;
+  backupCode?: string;
+}
 
-type TLoginForm = z.infer<typeof ZLoginForm>;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface LoginFormProps {
   emailAuthEnabled: boolean;
@@ -95,7 +88,6 @@ export const LoginForm = ({
       totpCode: "",
       backupCode: "",
     },
-    resolver: zodResolver(ZLoginForm),
   });
 
   const onSubmit: SubmitHandler<TLoginForm> = async (data) => {
@@ -209,6 +201,10 @@ export const LoginForm = ({
                 <FormField
                   control={form.control}
                   name="email"
+                  rules={{
+                    required: "Invalid email address",
+                    pattern: { value: EMAIL_PATTERN, message: "Invalid email address" },
+                  }}
                   render={({ field, fieldState: { error } }) => (
                     <FormItem className="w-full">
                       <FormControl>
@@ -233,6 +229,11 @@ export const LoginForm = ({
                 <FormField
                   control={form.control}
                   name="password"
+                  rules={{
+                    required: "Password must be at least 8 characters long",
+                    minLength: { value: 8, message: "Password must be at least 8 characters long" },
+                    maxLength: { value: 128, message: "Password must be 128 characters or less" },
+                  }}
                   render={({ field, fieldState: { error } }) => (
                     <FormItem className="w-full">
                       <FormControl>

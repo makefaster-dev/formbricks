@@ -40,6 +40,14 @@ export const isIntegrationRoute = (url: string): boolean => {
 };
 
 export const isAuthProtectedRoute = (url: string): boolean => {
+  // The root route only dispatches by session state. Redirecting signed-out visitors at the proxy
+  // (HTTP redirect) instead of from the streamed page saves a full client app boot before the
+  // login page renders. Signed-out fresh instances still reach /setup/intro via the login page's
+  // own server-side redirect.
+  if (url === "/") {
+    return true;
+  }
+
   // List of routes that require authentication
   const protectedRoutes = ["/environments", "/setup/organization", "/organizations"];
 

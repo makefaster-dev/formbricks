@@ -1,10 +1,11 @@
-import * as Sentry from "@sentry/nextjs";
+import type * as SentryNextjs from "@sentry/nextjs";
 import {
   SENTRY_CLIENT_RUNTIME_CONFIG_KEY,
   type TSentryClientRuntimeConfig,
 } from "@/lib/sentry/client-runtime-config";
 
 let hasInitialized = false;
+let sentryModule: typeof SentryNextjs | undefined;
 
 const initSentry = (config: TSentryClientRuntimeConfig) => {
   if (hasInitialized || !config.dsn) {
@@ -13,47 +14,63 @@ const initSentry = (config: TSentryClientRuntimeConfig) => {
 
   hasInitialized = true;
 
-  Sentry.init({
-    dsn: config.dsn,
-    release: config.release,
-    environment: config.environment,
+  // The SDK is imported on demand so its bundle only downloads (off the boot-critical path) on the
+  // instances that actually configure a DSN. Errors thrown before the import resolves are the same
+  // trade-off the previous post-hydration `SentryProvider` init had (ENG-1686).
+  void import("@sentry/nextjs").then((Sentry) => {
+    sentryModule = Sentry;
 
-    // No tracing while Sentry doesn't update to telemetry 2.0.0 - https://github.com/getsentry/sentry-javascript/issues/15737
-    tracesSampleRate: 0,
+    Sentry.init({
+      dsn: config.dsn,
+      release: config.release,
+      environment: config.environment,
 
-    // Setting this option to true will print useful information to the console while you're setting up Sentry.
-    debug: false,
+      // No tracing while Sentry doesn't update to telemetry 2.0.0 - https://github.com/getsentry/sentry-javascript/issues/15737
+      tracesSampleRate: 0,
 
-    // Disable telemetry and additional data collection
-    sendDefaultPii: false,
-    sendClientReports: false,
+      // Setting this option to true will print useful information to the console while you're setting up Sentry.
+      debug: false,
 
-    replaysOnErrorSampleRate: 1.0,
+      // Disable telemetry and additional data collection
+      sendDefaultPii: false,
+      sendClientReports: false,
 
-    // This sets the sample rate to be 10%. You may want this to be 100% while
-    // in development and sample at a lower rate in production
-    replaysSessionSampleRate: 0.1,
+      replaysOnErrorSampleRate: 1.0,
 
-    // You can remove this option if you're not planning to use the Sentry Session Replay feature:
-    integrations: [
-      Sentry.replayIntegration({
-        // Additional Replay configuration goes in here, for example:
-        maskAllText: true,
-        blockAllMedia: true,
-      }),
-    ],
+      // This sets the sample rate to be 10%. You may want this to be 100% while
+      // in development and sample at a lower rate in production
+      replaysSessionSampleRate: 0.1,
 
-    beforeSend(event, hint) {
-      const error = hint.originalException as Error;
+      // You can remove this option if you're not planning to use the Sentry Session Replay feature:
+      integrations: [
+        Sentry.replayIntegration({
+          // Additional Replay configuration goes in here, for example:
+          maskAllText: true,
+          blockAllMedia: true,
+        }),
+      ],
 
-      // @ts-expect-error -- `digest` is attached by Next.js, not part of the Error type
-      if (error?.digest === "NEXT_NOT_FOUND") {
-        return null;
-      }
+      beforeSend(event, hint) {
+        const error = hint.originalException as Error;
 
-      return event;
-    },
+        // @ts-expect-error -- `digest` is attached by Next.js, not part of the Error type
+        if (error?.digest === "NEXT_NOT_FOUND") {
+          return null;
+        }
+
+        return event;
+      },
+    });
   });
+};
+
+/**
+ * Forwards Next.js router transitions to Sentry once the SDK has loaded. Transitions that happen
+ * before the on-demand import resolves (or when Sentry is disabled) are dropped, matching the
+ * pre-init gap the runtime-config hand-off already had.
+ */
+export const captureRouterTransitionStart = (href: string, navigationType: string) => {
+  sentryModule?.captureRouterTransitionStart(href, navigationType);
 };
 
 /**

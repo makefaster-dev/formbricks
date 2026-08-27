@@ -1,6 +1,5 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
 import NextError from "next/error";
 import { useEffect } from "react";
 import { IS_DEVELOPMENT_BUILD } from "@/lib/env-client";
@@ -10,7 +9,8 @@ export default function GlobalError({ error }: Readonly<{ error: Error & { diges
     if (IS_DEVELOPMENT_BUILD) {
       console.error(error.message);
     } else {
-      Sentry.captureException(error);
+      // Imported on demand so the SDK stays off the boot-critical path (see instrumentation-client.ts).
+      void import("@sentry/nextjs").then((Sentry) => Sentry.captureException(error));
     }
   }, [error]);
   return (

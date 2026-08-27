@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 export const INVALID_PASSWORD_RESET_TOKEN_ERROR_CODE = "ERR_INVALID_PASSWORD_RESET_TOKEN";
 
 class ResourceNotFoundError extends Error {
@@ -136,8 +134,6 @@ interface ForbiddenError {
   responseMessage?: string;
   details?: Record<string, string | string[] | number | number[] | boolean | boolean[]>;
 }
-
-export const ZErrorHandler = z.function({ input: [z.any()], output: z.void() });
 
 export {
   ResourceNotFoundError,

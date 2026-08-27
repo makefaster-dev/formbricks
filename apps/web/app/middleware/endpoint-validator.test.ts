@@ -259,6 +259,9 @@ describe("endpoint-validator", () => {
       expect(isAuthProtectedRoute("/organizations")).toBe(true);
       expect(isAuthProtectedRoute("/organizations/something")).toBe(true);
       expect(isAuthProtectedRoute("/organizations/123/settings")).toBe(true);
+      // The root route dispatches by session state; signed-out visitors are redirected by the
+      // proxy so the browser never boots the app just to leave the page.
+      expect(isAuthProtectedRoute("/")).toBe(true);
     });
 
     test("should return false for non-protected routes", () => {
@@ -266,7 +269,6 @@ describe("endpoint-validator", () => {
       expect(isAuthProtectedRoute("/auth/signup")).toBe(false);
       expect(isAuthProtectedRoute("/api/something")).toBe(false);
       expect(isAuthProtectedRoute("/api/v1/client/test")).toBe(false);
-      expect(isAuthProtectedRoute("/")).toBe(false);
       expect(isAuthProtectedRoute("/s/survey123")).toBe(false);
       expect(isAuthProtectedRoute("/p/pretty-url")).toBe(false);
       expect(isAuthProtectedRoute("/c/jwt-token")).toBe(false);

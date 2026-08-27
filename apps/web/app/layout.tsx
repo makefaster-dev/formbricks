@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import React from "react";
+import React, { Suspense } from "react";
 import { NoScriptWarning } from "@/app/components/NoScriptWarning";
 import { DEFAULT_LOCALE } from "@/lib/constants";
 import { SentryClientConfigScript } from "@/lib/sentry/SentryClientConfigScript";
@@ -24,9 +24,13 @@ const RootLayout = async ({ children }: { children: React.ReactNode }) => {
         {/* First in the document so instrumentation-client.ts can start Sentry as early as possible. */}
         <SentryClientConfigScript />
         <NoScriptWarning locale={locale} />
-        <I18nProvider language={locale} defaultLanguage={DEFAULT_LOCALE}>
-          {children}
-        </I18nProvider>
+        {/* The Suspense boundary lets hydration wait for the locale bundle while the
+            server-rendered HTML stays painted, instead of blanking the page. */}
+        <Suspense>
+          <I18nProvider language={locale} defaultLanguage={DEFAULT_LOCALE}>
+            {children}
+          </I18nProvider>
+        </Suspense>
       </body>
     </html>
   );

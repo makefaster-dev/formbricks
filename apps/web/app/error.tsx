@@ -1,7 +1,6 @@
 "use client";
 
 // Error components must be Client components
-import * as Sentry from "@sentry/nextjs";
 import { TFunction } from "i18next";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -36,7 +35,8 @@ const ErrorBoundary = ({ error, reset }: Readonly<{ error: Error; reset: () => v
     if (IS_DEVELOPMENT_BUILD) {
       console.error(error.message);
     } else if (!isExpectedError(error)) {
-      Sentry.captureException(error);
+      // Imported on demand so the SDK stays off the boot-critical path (see instrumentation-client.ts).
+      void import("@sentry/nextjs").then((Sentry) => Sentry.captureException(error));
     }
   }, [error]);
 
